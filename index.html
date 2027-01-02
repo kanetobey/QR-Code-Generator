@@ -86,6 +86,7 @@
                                     <input type="password" id="f-wifi-pass" placeholder="Password" autocomplete="off">
                                     <button type="button" class="mini-btn" id="wifi-eye" aria-label="Show password">👁</button>
                                 </div>
+                                <p class="hint pass-note" id="wifi-pass-note" role="status" hidden>🔒 Type the password again. Recent codes don't keep Wi-Fi passwords.</p>
                             </div>
                             <div class="field">
                                 <label for="f-wifi-enc">Security</label>
@@ -214,7 +215,7 @@
                         <div id="qr-preview"></div>
                         <div class="qr-empty" id="qr-empty">
                             <span class="qr-empty-icon">✨</span>
-                            <p>Start typing on the left —<br>your QR code appears instantly.</p>
+                            <p id="qr-empty-text">Start typing and your<br>QR code appears here.</p>
                         </div>
                     </div>
                     <div class="scan-badge" id="scan-badge" hidden></div>
@@ -234,6 +235,7 @@
                         <button class="btn" id="dl-svg">SVG</button>
                         <button class="btn" id="dl-jpeg">JPEG</button>
                         <button class="btn" id="copy-btn">📋 Copy</button>
+                        <button class="btn share-btn" id="share-btn" hidden>📤 Share</button>
                     </div>
                 </div>
 
@@ -243,7 +245,7 @@
                         <button class="mini-btn" id="history-clear" hidden>Clear</button>
                     </div>
                     <div class="history" id="history">
-                        <p class="hint" id="history-empty">Codes you download or copy show up here.</p>
+                        <p class="hint" id="history-empty">Codes you download, copy or share show up here. Wi-Fi passwords are never kept.</p>
                     </div>
                 </div>
             </section>

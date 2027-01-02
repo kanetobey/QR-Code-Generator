@@ -31,6 +31,7 @@ const state = {
         logoSize: 0.3,
     },
     exportSize: 1024,
+    passLeftOut: false,  // a Wi-Fi code restored from history, until its password is typed again
 };
 
 const PRESETS = [
@@ -102,6 +103,19 @@ function buildData() {
     return null;
 }
 
+// A restored Wi-Fi code without its password would scan and then fail to join,
+// so it is neither shown nor exported until the password is back.
+function needsWifiPass() {
+    const w = state.fields.wifi;
+    return state.tab === 'wifi' && state.passLeftOut && w.enc !== 'nopass' && !w.pass;
+}
+
+function readyToExport() {
+    if (!buildData()) { toast('Add some content first ✍️'); return false; }
+    if (needsWifiPass()) { toast('Type the Wi-Fi password again first 🔒'); return false; }
+    return true;
+}
+
 // ---------------------------------------------------------------- qr rendering
 
 function qrOptions(size, forExport) {
@@ -136,7 +150,12 @@ let debounceTimer = null;
 function updateQR(immediate = false) {
     clearTimeout(debounceTimer);
     debounceTimer = setTimeout(() => {
-        const data = buildData();
+        const locked = needsWifiPass();
+        const data = locked ? null : buildData();
+        $('wifi-pass-note').hidden = !locked;
+        $('qr-empty-text').innerHTML = locked
+            ? 'Type the Wi-Fi password again<br>and your code comes back.'
+            : 'Start typing and your<br>QR code appears here.';
         const stage = $('qr-stage');
         stage.classList.toggle('checker', state.style.transparent);
         stage.style.backgroundColor = state.style.transparent ? '' : state.style.bg;
@@ -214,7 +233,7 @@ function exportName(ext) {
 }
 
 async function downloadQR(ext, btn) {
-    if (!buildData()) { toast('Add some content first ✍️'); return; }
+    if (!readyToExport()) return;
     try {
         const opts = qrOptions(state.exportSize, true);
         if (ext === 'svg') opts.type = 'svg';
@@ -229,12 +248,19 @@ async function downloadQR(ext, btn) {
     }
 }
 
+// Safari only allows a copy that starts inside the tap. Making the picture takes
+// longer than that, so the clipboard gets the promise of it, straight away.
+async function copyPng(png) {
+    let item;
+    try { item = new ClipboardItem({ 'image/png': png }); }
+    catch { item = new ClipboardItem({ 'image/png': await png }); }   // older browsers want the finished picture
+    await navigator.clipboard.write([item]);
+}
+
 async function copyQR(btn) {
-    if (!buildData()) { toast('Add some content first ✍️'); return; }
+    if (!readyToExport()) return;
     try {
-        const temp = new QRCodeStyling(qrOptions(state.exportSize, true));
-        const blob = await temp.getRawData('png');
-        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        await copyPng(new QRCodeStyling(qrOptions(state.exportSize, true)).getRawData('png'));
         saveToHistory();
         confetti(btn);
         toast('Copied to clipboard 📋');
@@ -244,7 +270,56 @@ async function copyQR(btn) {
     }
 }
 
+// The phone's own share sheet. On an iPhone that is the way into Photos.
+function canShareFiles() {
+    try { return navigator.canShare({ files: [new File(['x'], 'qr.png', { type: 'image/png' })] }); }
+    catch { return false; }
+}
+
+let readyShare = null;   // the last picture made, in case the browser wants a second tap
+
+async function shareQR(btn) {
+    if (!readyToExport()) return;
+    try {
+        const opts = qrOptions(state.exportSize, true);
+        const key = JSON.stringify(opts);
+        if (!readyShare || readyShare.key !== key) {
+            const blob = await new QRCodeStyling(opts).getRawData('png');
+            readyShare = { key, file: new File([blob], `${exportName()}.png`, { type: 'image/png' }) };
+        }
+        await navigator.share({ files: [readyShare.file] });
+        saveToHistory();
+        confetti(btn);
+        toast('Shared 📤');
+    } catch (err) {
+        if (err.name === 'AbortError') return;   // they closed the share sheet
+        if (err.name === 'NotAllowedError' && readyShare) { toast('Your code is ready. Tap Share once more'); return; }
+        console.error('Share error:', err);
+        toast('Sharing failed. Use PNG instead');
+    }
+}
+
 // ---------------------------------------------------------------- history
+
+// History is plain text on this device, so a Wi-Fi password never goes in it.
+// The entry remembers that one is missing, and restoring it asks for it.
+function withoutPassword(item) {
+    const wifi = item && item.fields && item.fields.wifi;
+    if (!wifi || !wifi.pass) return item;
+    return {
+        ...item,
+        passLeftOut: item.passLeftOut || wifi.enc !== 'nopass',
+        fields: { ...item.fields, wifi: { ...wifi, pass: '' } },
+    };
+}
+
+// Codes saved before 2027-01-01 still hold theirs. Take them out on load.
+function cleanHistory() {
+    const items = loadHistory();
+    if (!Array.isArray(items) || !items.some(i => i?.fields?.wifi?.pass)) return;
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(items.map(withoutPassword))); }
+    catch { try { localStorage.removeItem(HISTORY_KEY); } catch {} }
+}
 
 function loadHistory() {
     try { return JSON.parse(localStorage.getItem(HISTORY_KEY)) || []; }
@@ -253,15 +328,17 @@ function loadHistory() {
 
 function saveToHistory() {
     const items = loadHistory();
-    const snapshot = {
+    const snapshot = withoutPassword({
         tab: state.tab,
         fields: JSON.parse(JSON.stringify(state.fields)),
         style: JSON.parse(JSON.stringify(state.style)),
+        passLeftOut: state.passLeftOut,
         ts: Date.now(),
-    };
+    });
     // avoid consecutive duplicates
     if (items[0] && JSON.stringify(items[0].fields) === JSON.stringify(snapshot.fields)
         && JSON.stringify(items[0].style) === JSON.stringify(snapshot.style)
+        && !!items[0].passLeftOut === snapshot.passLeftOut
         && items[0].tab === snapshot.tab) return;
     items.unshift(snapshot);
     while (items.length > 8) items.pop();
@@ -303,14 +380,16 @@ function restoreSnapshot(item) {
     state.tab = item.tab;
     state.fields = JSON.parse(JSON.stringify(item.fields));
     state.style = JSON.parse(JSON.stringify(item.style));
+    state.passLeftOut = !!item.passLeftOut;
     syncUIFromState();
     updateQR(true);
-    toast('Restored from history ↩');
+    toast(needsWifiPass() ? 'Restored. Type the Wi-Fi password again 🔒' : 'Restored from history ↩');
 }
 
 // ---------------------------------------------------------------- fun
 
 function confetti(originEl) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const rect = originEl ? originEl.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 2, width: 0, height: 0 };
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
@@ -472,7 +551,7 @@ function init() {
         after: (el) => { $('text-count').textContent = el.value.length; },
     });
     bindField('f-wifi-ssid', 'wifi', 'ssid');
-    bindField('f-wifi-pass', 'wifi', 'pass');
+    bindField('f-wifi-pass', 'wifi', 'pass', { after: () => { state.passLeftOut = false; } });
     bindField('f-wifi-enc', 'wifi', 'enc', { event: 'change' });
     bindField('f-wifi-hidden', 'wifi', 'hidden', { event: 'change', checkbox: true });
     $('wifi-eye').addEventListener('click', () => {
@@ -552,6 +631,8 @@ function init() {
     $('dl-svg').addEventListener('click', (e) => downloadQR('svg', e.currentTarget));
     $('dl-jpeg').addEventListener('click', (e) => downloadQR('jpeg', e.currentTarget));
     $('copy-btn').addEventListener('click', (e) => copyQR(e.currentTarget));
+    $('share-btn').hidden = !canShareFiles();
+    $('share-btn').addEventListener('click', (e) => shareQR(e.currentTarget));
 
     // ---- history
     $('history-clear').addEventListener('click', () => {
@@ -559,6 +640,7 @@ function init() {
         renderHistory();
     });
 
+    cleanHistory();
     renderPresets();
     renderHistory();
     updateQR(true);
