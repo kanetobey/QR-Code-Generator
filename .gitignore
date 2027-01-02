@@ -1,2 +1,4 @@
 .DS_Store
 .claude/
+# What the tests install
+tests/node_modules/

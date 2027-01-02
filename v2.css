@@ -60,6 +60,7 @@ body {
     background-attachment: fixed;
     color: var(--text);
     min-height: 100vh;
+    min-height: 100dvh;
     transition: background-color var(--speed), color var(--speed);
 }
 
@@ -139,6 +140,7 @@ body[data-version="1"] .version-toggle { background: rgba(20, 20, 20, 0.85); bor
     display: flex;
     flex-direction: column;
     min-height: 100vh;
+    min-height: 100dvh;
 }
 
 .app-header { padding: 8px 0 26px; }
@@ -266,7 +268,7 @@ input[type="text"], input[type="url"], input[type="email"], input[type="tel"],
 input[type="password"], textarea, select {
     width: 100%;
     padding: 12px 14px;
-    font-size: 15px;
+    font-size: 16px; /* smaller text makes an iPhone zoom in */
     font-family: var(--font-body);
     color: var(--text);
     background: var(--input-bg);
@@ -326,6 +328,9 @@ select option { background: var(--bg); color: var(--text); }
     height: 44px;
     align-self: flex-start;
 }
+
+.pass-note { color: var(--warn); }
+[data-theme="light"] .pass-note { color: #92400e; }
 
 .card-title-row .mini-btn { height: auto; padding: 5px 12px; font-size: 12.5px; }
 
@@ -486,6 +491,8 @@ input[type="range"] { width: 100%; accent-color: var(--accent); margin: 8px 0 6p
     transition: all var(--speed);
 }
 
+.share-btn { grid-column: 1 / -1; }
+
 .btn:hover { border-color: var(--border-strong); transform: translateY(-2px); }
 
 .btn.primary {
@@ -566,12 +573,32 @@ input[type="range"] { width: 100%; accent-color: var(--accent); margin: 8px 0 6p
     z-index: 1100;
 }
 
+/* ---------- Touch areas ----------
+   Same look as before. An invisible edge takes the tap, so each is 44px or more. */
+
+.icon-btn, .ver-btn, .tab, .preset, .chip, .card-title-row .mini-btn { position: relative; }
+.icon-btn::before, .ver-btn::before, .tab::before, .preset::before, .chip::before,
+.card-title-row .mini-btn::before { content: ""; position: absolute; inset: -8px 0; }
+.icon-btn::before { inset: -3px; }
+.card-title-row .mini-btn::before { inset: -10px 0; }
+.mini-btn { min-width: 44px; }
+.btn, .file-btn { min-height: 44px; }
+
 /* ---------- Responsive ---------- */
 
 @media screen and (max-width: 980px) {
-    .layout { grid-template-columns: 1fr; }
-    .preview-col { position: static; }
+    .layout { grid-template-columns: minmax(0, 1fr); }
+    /* The preview goes first, then the settings, then export and recent codes. */
+    .preview-col { display: contents; }
+    .preview-card { order: -1; }
+    .export-card { order: 1; }
+    .history-card { order: 2; }
     .v2-view { padding-top: 76px; }
+    /* room between rows, so their touch areas don't overlap */
+    .tabs, .presets { row-gap: 14px; }
+    .check { min-height: 44px; }
+    .checkbox-field { gap: 0; }
+    input[type="range"] { height: 44px; margin: 0; }
 }
 
 @media screen and (max-width: 560px) {
@@ -579,4 +606,17 @@ input[type="range"] { width: 100%; accent-color: var(--accent); margin: 8px 0 6p
     .field-grid .span-2, .style-grid .span-2 { grid-column: span 1; }
     .export-btns { grid-template-columns: 1fr 1fr; }
     .top-controls { top: 12px; right: 12px; }
+    /* a smaller preview, so the first box to type in is on the same screen */
+    .app-header { padding-bottom: 18px; }
+    .preview-card { padding: 16px; }
+    .preview-card .card-title { margin-bottom: 10px; }
+    .qr-stage { min-height: 224px; padding: 12px; }
+    #qr-preview canvas, #qr-preview svg { width: 200px; }
+}
+
+/* ---------- Less motion, for people who ask their device for it ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    .icon-btn:hover, .tab:hover, .preset:hover, .btn:hover, .history-item:hover { transform: none; }
 }
