@@ -26,3 +26,6 @@ jobs:
           git worktree add /tmp/old origin/main
           if SITE=/tmp/old node --test --test-reporter=spec tests/*.test.mjs; then echo "the old app passed"; exit 1; fi
       - run: node --test --test-reporter=spec tests/*.test.mjs
+      - name: TEMPORARY pictures
+        if: always()
+        run: node tests/shots.mjs . qr

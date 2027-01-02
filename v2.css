@@ -578,8 +578,8 @@ input[type="range"] { width: 100%; accent-color: var(--accent); margin: 8px 0 6p
 
 .icon-btn, .ver-btn, .tab, .preset, .chip, .card-title-row .mini-btn { position: relative; }
 .icon-btn::before, .ver-btn::before, .tab::before, .preset::before, .chip::before,
-.card-title-row .mini-btn::before { content: ""; position: absolute; inset: -6px 0; }
-.icon-btn::before { inset: -2px; }
+.card-title-row .mini-btn::before { content: ""; position: absolute; inset: -8px 0; }
+.icon-btn::before { inset: -3px; }
 .card-title-row .mini-btn::before { inset: -10px 0; }
 .mini-btn { min-width: 44px; }
 .btn, .file-btn { min-height: 44px; }
@@ -595,7 +595,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); margin: 8px 0 6p
     .history-card { order: 2; }
     .v2-view { padding-top: 76px; }
     /* room between rows, so their touch areas don't overlap */
-    .tabs, .presets { row-gap: 13px; }
+    .tabs, .presets { row-gap: 14px; }
     .check { min-height: 44px; }
     .checkbox-field { gap: 0; }
     input[type="range"] { height: 44px; margin: 0; }

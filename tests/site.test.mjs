@@ -193,8 +193,9 @@ for (const [name, engine] of Object.entries({ webkit, chromium })) {
         await page.click(`[data-tab="${tab}"]`);
         const small = await page.evaluate(() => [...document.querySelectorAll('button, .file-btn, .check, .history-item, input[type="range"]')].filter(b => b.offsetParent).flatMap(b => {
           b.scrollIntoView({ block: 'center' });
+          // 21, not 22: browsers round the edge to a whole pixel
           const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-          return [[0, -21.5], [0, 21.5], [-21.5, 0], [21.5, 0]].every(([dx, dy]) => b.contains(document.elementFromPoint(x + dx, y + dy)))
+          return [[0, -21], [0, 21], [-21, 0], [21, 0]].every(([dx, dy]) => b.contains(document.elementFromPoint(x + dx, y + dy)))
             ? [] : [`${b.id || b.textContent.trim()} ${Math.round(r.width)}x${Math.round(r.height)}`];
         }));
         assert.deepEqual(small, [], tab);
