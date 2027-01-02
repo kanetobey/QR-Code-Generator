@@ -53,7 +53,7 @@ for (const [name, engine] of Object.entries({ webkit, chromium })) {
       if (!real) await ctx.addInitScript(standIns, { share });
       if (history) await ctx.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [HISTORY, JSON.stringify(history)]);
       const page = await ctx.newPage();
-      page.setDefaultTimeout(8000);
+      page.setDefaultTimeout(30_000);   // the first picture on a cold WebKit can take ten seconds
       page.problems = [];
       page.on('pageerror', e => page.problems.push(e.message));
       page.on('console', m => { if (m.type() === 'error') page.problems.push(m.text()); });
