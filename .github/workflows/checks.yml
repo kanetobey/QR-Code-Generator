@@ -4,8 +4,6 @@ name: checks
 on:
   pull_request:
   workflow_dispatch:
-  push:
-    branches: [claude/copy-share-phone]
 permissions:
   contents: read
 jobs:
